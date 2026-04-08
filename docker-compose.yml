@@ -1,0 +1,9 @@
+services:
+  whisper:
+    build: .
+    container_name: whisper-my-server
+    ports:
+      - "8000:8000"
+    volumes:
+      - ~/.cache/huggingface:/root/.cache/huggingface
+    restart: unless-stopped

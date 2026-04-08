@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Whisper</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #0a0f1c;
+      color: white;
+      font-family: 'Inter', system-ui, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .container {
+      text-align: center;
+      max-width: 560px;
+      width: 100%;
+      padding: 20px 16px;
+      position: relative;
+    }
+
+    h1 {
+      font-size: 3.2rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+      background: linear-gradient(90deg, #67e8f9, #a5b4fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      color: #94a3b8;
+      font-size: 1.1rem;
+      margin-bottom: 60px;
+    }
+
+    /* ----- МИКРОФОН И ЭКВАЛАЙЗЕР (ОТЦЕНТРОВАН) ----- */
+    .mic-wrapper {
+      position: relative;
+      width: 260px;
+      height: 260px;
+      margin: 0 auto 50px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .visualizer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .mic-wrapper.recording .visualizer {
+      opacity: 1;
+    }
+
+    .eq-bar {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 4px;
+      height: 20px;
+      background: linear-gradient(to top, #10b981, #34d399);
+      border-radius: 4px 4px 2px 2px;
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.7);
+      transition: height 0.05s linear;
+      will-change: height;
+    }
+
+    /* Кнопка микрофона */
+    .mic-button {
+      position: relative;
+      z-index: 5;
+      width: 140px;
+      height: 140px;
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(4px);
+      border: 3px solid #67e8f9;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.2s, box-shadow 0.3s, transform 0.2s;
+      box-shadow: 0 0 30px rgba(103, 232, 249, 0.3);
+    }
+
+    .mic-button:hover {
+      transform: scale(1.04);
+      box-shadow: 0 0 45px rgba(103, 232, 249, 0.5);
+    }
+
+    .mic-button.recording {
+      background: rgba(16, 185, 129, 0.08);
+      border-color: #10b981;
+      box-shadow: 0 0 50px rgba(16, 185, 129, 0.4);
+      animation: breathe 2.2s infinite ease-in-out;
+    }
+
+    @keyframes breathe {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.02); }
+    }
+
+    .mic-icon {
+      width: 64px;
+      height: 64px;
+      color: #67e8f9;
+      transition: color 0.2s;
+      display: block;
+    }
+
+    .mic-button.recording .mic-icon {
+      color: #10b981;
+      animation: iconPop 1.6s infinite;
+    }
+
+    @keyframes iconPop {
+      0%, 100% { transform: scale(1); }
+      30% { transform: scale(1.08); }
+      60% { transform: scale(0.98); }
+    }
+
+    /* ----- РЕЗУЛЬТАТЫ ----- */
+    .result-area {
+      margin-top: 30px;
+      text-align: left;
+    }
+
+    .status {
+      color: #94a3b8;
+      font-size: 1rem;
+      margin-bottom: 10px;
+      font-weight: 500;
+      letter-spacing: 0.3px;
+    }
+
+    .result-box {
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(103, 232, 249, 0.2);
+      border-radius: 24px;
+      padding: 24px;
+      min-height: 140px;
+      font-size: 1.15rem;
+      line-height: 1.65;
+      color: #e2e8f0;
+      box-shadow: 0 15px 30px -10px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+    }
+
+    .result-box:hover {
+      background: rgba(15, 23, 42, 0.95);
+      border-color: rgba(103, 232, 249, 0.5);
+    }
+
+    .history {
+      margin-top: 50px;
+    }
+
+    .history-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .history h3 {
+      color: #94a3b8;
+      font-size: 1rem;
+      font-weight: 500;
+      margin-bottom: 0;
+      text-align: left;
+    }
+
+    .clear-history-btn {
+      background: none;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 30px;
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #94a3b8;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .clear-history-btn:hover {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: #ef4444;
+      color: #f87171;
+    }
+
+    .history-item {
+      background: rgba(15, 23, 42, 0.7);
+      backdrop-filter: blur(4px);
+      border-radius: 18px;
+      padding: 16px 20px;
+      margin-bottom: 12px;
+      text-align: left;
+      font-size: 1.02rem;
+      line-height: 1.6;
+      transition: all 0.2s;
+      border: 1px solid rgba(255, 255, 255, 0.03);
+      cursor: pointer;
+    }
+
+    .history-item:hover {
+      background: rgba(16, 185, 129, 0.12);
+      transform: translateX(6px);
+      border-color: rgba(16, 185, 129, 0.3);
+    }
+
+    .time {
+      font-size: 0.8rem;
+      color: #64748b;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      pointer-events: none; /* чтобы не мешало клику по элементу */
+    }
+
+    /* Уведомление о копировании */
+    .copy-toast {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #10b981;
+      color: #0a0f1c;
+      padding: 10px 24px;
+      border-radius: 40px;
+      font-weight: 500;
+      font-size: 0.95rem;
+      box-shadow: 0 8px 20px rgba(16, 185, 129, 0.3);
+      opacity: 0;
+      transition: opacity 0.2s;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    .copy-toast.show {
+      opacity: 1;
+    }
+
+    @media (max-width: 480px) {
+      .mic-wrapper { width: 220px; height: 220px; }
+      .mic-button { width: 120px; height: 120px; }
+      .mic-icon { width: 52px; height: 52px; }
+      .eq-bar { width: 3px; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>Whisper</h1>
+  <p class="subtitle">Говори — я услышу и запишу</p>
+
+  <!-- БЛОК МИКРОФОНА С ИДЕАЛЬНО ОТЦЕНТРОВАННЫМ ЭКВАЛАЙЗЕРОМ -->
+  <div class="mic-wrapper" id="micWrapper">
+    <div class="visualizer" id="visualizer"></div>
+
+    <div class="mic-button" id="micButton">
+      <svg class="mic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="9" y="1" width="6" height="11" rx="3" />
+        <path d="M5 10a7 7 0 0 0 14 0" />
+        <line x1="12" y1="19" x2="12" y2="22" />
+      </svg>
+    </div>
+  </div>
+
+  <div class="result-area">
+    <div class="status" id="status">Готов к записи</div>
+    <div class="result-box" id="resultBox" title="Нажмите, чтобы скопировать текст">
+      Нажми на микрофон и начни говорить...
+    </div>
+  </div>
+
+  <div class="history" id="historySection" style="display: none;">
+    <div class="history-header">
+      <h3>Последние записи</h3>
+      <button class="clear-history-btn" id="clearHistoryBtn" title="Очистить историю">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 6h18M9 6V4h6v2m-7 4v8m4-8v8" />
+        </svg>
+      </button>
+    </div>
+    <div id="historyList"></div>
+  </div>
+
+  <!-- Toast уведомление -->
+  <div class="copy-toast" id="copyToast">📋 Скопировано</div>
+</div>
+
+<script>
+  (function(){
+    "use strict";
+
+    // ----- DOM элементы -----
+    const micButton = document.getElementById('micButton');
+    const micWrapper = document.getElementById('micWrapper');
+    const resultBox = document.getElementById('resultBox');
+    const statusEl = document.getElementById('status');
+    const historyList = document.getElementById('historyList');
+    const historySection = document.getElementById('historySection');
+    const visualizer = document.getElementById('visualizer');
+    const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+    const copyToast = document.getElementById('copyToast');
+
+    // ----- Состояние -----
+    let isRecording = false;
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let history = [];
+
+    // ----- Аудиоконтекст -----
+    let audioContext = null;
+    let analyser = null;
+    let source = null;
+    let animationFrame = null;
+    let stream = null;
+
+    // ----- Параметры эквалайзера -----
+    const BAR_COUNT = 32;
+    const MIN_BAR_HEIGHT = 6;
+    const MAX_BAR_HEIGHT = 44;
+    const BASE_RADIUS = 84;         // расстояние от центра до низа столбика
+    const VERTICAL_OFFSET = 0;      // поднять на 4 пикселя для идеального центрирования
+
+    let bars = [];
+    let freqData = null;
+
+    // ----- Функция копирования в буфер обмена с уведомлением -----
+    function copyTextToClipboard(text) {
+      if (!text || text === 'Нажми на микрофон и начни говорить...') {
+        // Не копируем placeholder
+        return;
+      }
+      navigator.clipboard.writeText(text).then(() => {
+        copyToast.classList.add('show');
+        setTimeout(() => {
+          copyToast.classList.remove('show');
+        }, 1800);
+      }).catch(err => {
+        console.warn('Ошибка копирования:', err);
+        // Fallback (старый метод)
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        copyToast.classList.add('show');
+        setTimeout(() => {
+          copyToast.classList.remove('show');
+        }, 1800);
+      });
+    }
+
+    // ----- Обработчик клика по resultBox -----
+    resultBox.addEventListener('click', () => {
+      const currentText = resultBox.textContent;
+      copyTextToClipboard(currentText);
+    });
+
+    // ----- Инициализация визуализатора (строго по центру с корректировкой) -----
+    function initVisualizer() {
+      visualizer.innerHTML = '';
+      bars = [];
+      
+      for (let i = 0; i < BAR_COUNT; i++) {
+        const bar = document.createElement('div');
+        bar.className = 'eq-bar';
+        
+        const angleDeg = (i / BAR_COUNT) * 360;
+        
+        // Центрируем, сдвигаем вверх на VERTICAL_OFFSET, поворачиваем и выдвигаем
+        bar.style.transform = `
+          translate(-50%, calc(-50% - ${VERTICAL_OFFSET}px))
+          rotate(${angleDeg}deg)
+          translateY(-${BASE_RADIUS}px)
+        `;
+        bar.style.height = MIN_BAR_HEIGHT + 'px';
+        
+        bar.dataset.angle = angleDeg;
+        
+        visualizer.appendChild(bar);
+        bars.push(bar);
+      }
+    }
+
+    // ----- Запуск анализа громкости (зелёная гамма) -----
+    async function startAudioAnalysis(mediaStream) {
+      if (audioContext) {
+        await audioContext.close();
+      }
+      
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      analyser = audioContext.createAnalyser();
+      analyser.fftSize = 256;
+      const bufferLength = analyser.frequencyBinCount;
+      freqData = new Uint8Array(bufferLength);
+      
+      source = audioContext.createMediaStreamSource(mediaStream);
+      source.connect(analyser);
+      
+      function updateBars() {
+        if (!analyser || !isRecording) {
+          if (bars.length) {
+            bars.forEach(bar => bar.style.height = MIN_BAR_HEIGHT + 'px');
+          }
+          animationFrame = null;
+          return;
+        }
+        
+        analyser.getByteFrequencyData(freqData);
+        
+        let sum = 0;
+        for (let i = 0; i < freqData.length; i++) {
+          sum += freqData[i];
+        }
+        const avg = sum / freqData.length;
+        
+        let normalized = Math.min(avg / 170, 1.0);
+        normalized = Math.pow(normalized, 0.75);
+        
+        bars.forEach((bar, index) => {
+          const variation = 0.7 + 0.5 * Math.sin(index * 1.2 + Date.now() * 0.008);
+          let barNorm = Math.min(normalized * variation, 1.0);
+          
+          const height = MIN_BAR_HEIGHT + barNorm * (MAX_BAR_HEIGHT - MIN_BAR_HEIGHT);
+          bar.style.height = height + 'px';
+          
+          const hue = 145 + barNorm * 25;
+          bar.style.background = `linear-gradient(to top, hsl(${hue}, 80%, 55%), hsl(${hue + 15}, 80%, 65%))`;
+          bar.style.boxShadow = `0 0 ${6 + barNorm * 14}px hsl(${hue}, 80%, 55%)`;
+        });
+        
+        animationFrame = requestAnimationFrame(updateBars);
+      }
+      
+      animationFrame = requestAnimationFrame(updateBars);
+    }
+
+    function stopAudioAnalysis() {
+      if (animationFrame) {
+        cancelAnimationFrame(animationFrame);
+        animationFrame = null;
+      }
+      if (source) {
+        source.disconnect();
+        source = null;
+      }
+      if (audioContext) {
+        audioContext.close();
+        audioContext = null;
+      }
+      analyser = null;
+      freqData = null;
+      
+      if (bars.length) {
+        bars.forEach(bar => bar.style.height = MIN_BAR_HEIGHT + 'px');
+      }
+    }
+
+    // ----- История (localStorage) -----
+    try {
+      const saved = localStorage.getItem('whisper_history_green');
+      if (saved) {
+        history = JSON.parse(saved);
+        if (history.length) {
+          renderHistory();
+        }
+      }
+    } catch(e) {}
+
+    function renderHistory() {
+      historyList.innerHTML = '';
+      if (history.length === 0) {
+        historySection.style.display = 'none';
+        return;
+      }
+      historySection.style.display = 'block';
+      history.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'history-item';
+        div.setAttribute('title', 'Нажмите, чтобы скопировать текст');
+        div.innerHTML = `
+          <div class="time">${item.time}</div>
+          <span class="history-text">${escapeHtml(item.text)}</span>
+        `;
+        // Добавляем обработчик клика для копирования текста записи
+        div.addEventListener('click', (e) => {
+          // Игнорируем клик по кнопке очистки внутри (если бы была)
+          const text = item.text;
+          copyTextToClipboard(text);
+        });
+        historyList.appendChild(div);
+      });
+    }
+
+    function addToHistory(text) {
+      const entry = {
+        text: text,
+        time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+      };
+
+      history.unshift(entry);
+      if (history.length > 5) history.pop();
+
+      try {
+        localStorage.setItem('whisper_history_green', JSON.stringify(history));
+      } catch(e) {}
+
+      renderHistory();
+    }
+
+    function clearHistory() {
+      history = [];
+      try {
+        localStorage.removeItem('whisper_history_green');
+      } catch(e) {}
+      renderHistory();
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // ----- Управление записью -----
+    micButton.addEventListener('click', async () => {
+      if (!isRecording) {
+        await startRecording();
+      } else {
+        stopRecording();
+      }
+    });
+
+    clearHistoryBtn.addEventListener('click', clearHistory);
+
+    async function startRecording() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        
+        mediaRecorder = new MediaRecorder(stream);
+        audioChunks = [];
+        
+        mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+        mediaRecorder.onstop = () => processAudio();
+        
+        mediaRecorder.start(200);
+        
+        await startAudioAnalysis(stream);
+        
+        isRecording = true;
+        micWrapper.classList.add('recording');
+        micButton.classList.add('recording');
+        statusEl.textContent = '🎙️ Запись идёт... говорите';
+        resultBox.textContent = 'Слушаю...';
+        
+      } catch (err) {
+        console.warn(err);
+        statusEl.textContent = '⛔ Нет доступа к микрофону';
+        resultBox.textContent = 'Разрешите использование микрофона в настройках браузера.';
+      }
+    }
+
+    function stopRecording() {
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+      
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+      }
+      
+      stopAudioAnalysis();
+      
+      isRecording = false;
+      micWrapper.classList.remove('recording');
+      micButton.classList.remove('recording');
+      statusEl.textContent = 'Обработка речи...';
+    }
+
+    async function processAudio() {
+      const blob = new Blob(audioChunks, { type: 'audio/webm' });
+      const formData = new FormData();
+      formData.append('file', blob, 'audio.webm');
+
+      try {
+        const res = await fetch('http://localhost:8000/v1/audio/transcriptions', {
+          method: 'POST',
+          body: formData
+        });
+
+        if (!res.ok) throw new Error(`Ошибка ${res.status}`);
+        const data = await res.json();
+        const text = data.text?.trim() || 'Речь не распознана';
+
+        resultBox.textContent = text;
+        addToHistory(text);
+        statusEl.textContent = '✅ Готово';
+
+      } catch (e) {
+        console.warn('API недоступен, демо:', e);
+        const demoText = '🎤 Демо: «Эквалайзер реагирует на громкость голоса.»';
+        resultBox.textContent = demoText;
+        addToHistory(demoText);
+        statusEl.textContent = '📡 Whisper API не отвечает (демо)';
+      }
+    }
+
+    // ----- Инициализация -----
+    initVisualizer();
+    
+    window.addEventListener('resize', () => {
+      if (!isRecording && bars.length) {
+        bars.forEach(bar => bar.style.height = MIN_BAR_HEIGHT + 'px');
+      }
+    });
+
+  })();
+</script>
+</body>
+</html>
